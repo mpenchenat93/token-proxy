@@ -15,7 +15,10 @@ use std::sync::Arc;
 use std::time::{Instant, SystemTime};
 use tokio::net::TcpListener;
 
-const MAX_REQUEST_BODY: usize = 10 * 1024 * 1024;
+/// Large enough for file uploads through service APIs (e.g. R2 objects via the
+/// Cloudflare API, which accepts up to 300 MB per object). The body is buffered
+/// in memory before being forwarded.
+const MAX_REQUEST_BODY: usize = 256 * 1024 * 1024;
 
 /// Request headers never forwarded upstream: credentials the client may try
 /// to pass, and hop-by-hop headers.
