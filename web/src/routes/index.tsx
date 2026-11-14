@@ -10,6 +10,7 @@ import { RoutesTable } from '#/components/routes-table'
 import { ThemeToggle } from '#/components/theme-toggle'
 import { Button } from '#/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '#/components/ui/card'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '#/components/ui/tabs'
 import {
   Select,
   SelectContent,
@@ -26,6 +27,17 @@ export const Route = createFileRoute('/')({ component: Dashboard })
 /** Group filter value showing every route. */
 const ALL_GROUPS = '*'
 
+type DashboardTab = 'routes' | 'requests'
+const TAB_STORAGE_KEY = 'token-proxy-tab'
+
+function savedTab(): DashboardTab {
+  try {
+    return localStorage.getItem(TAB_STORAGE_KEY) === 'requests' ? 'requests' : 'routes'
+  } catch {
+    return 'routes'
+  }
+}
+
 function Dashboard() {
   const { t } = useI18n()
   const status = useQuery({ queryKey: ['status'], queryFn: api.status, refetchInterval: 2000 })
@@ -35,6 +47,16 @@ function Dashboard() {
     route: null,
   })
   const [groupFilter, setGroupFilter] = useState<string>(ALL_GROUPS)
+  const [tab, setTab] = useState<DashboardTab>(savedTab)
+  const changeTab = (next: string) => {
+    const value: DashboardTab = next === 'requests' ? 'requests' : 'routes'
+    setTab(value)
+    try {
+      localStorage.setItem(TAB_STORAGE_KEY, value)
+    } catch {
+      // The choice is only a convenience: losing it is fine.
+    }
+  }
 
   const proxy = status.data?.proxy
   const groups = groupsOf(routes.data ?? [])
@@ -72,57 +94,76 @@ function Dashboard() {
         </Banner>
       )}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{t.routesTitle}</CardTitle>
-          <CardDescription>{t.routesDescription}</CardDescription>
-          {groups.length > 1 && (
-            <CardAction>
-              <Select value={shownGroup} onValueChange={setGroupFilter}>
-                <SelectTrigger size="sm" className="w-44">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={ALL_GROUPS}>{t.allGroups}</SelectItem>
-                  {groups.map((g) => (
-                    <SelectItem key={g} value={g}>
-                      {g}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </CardAction>
-          )}
-        </CardHeader>
-        <CardContent>
-          {routes.data && routes.data.length > 0 ? (
-            <RoutesTable
-              routes={shownRoutes}
-              fetchedAt={routes.dataUpdatedAt}
-              onEdit={(route) => setEditor({ open: true, route })}
-            />
-          ) : (
-            <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed py-12 text-center">
-              <p className="text-muted-foreground text-sm">
-                {routes.isLoading ? t.loading : t.noRoutes}
-              </p>
-              {!routes.isLoading && (
-                <Button variant="outline" onClick={() => setEditor({ open: true, route: null })}>
-                  <Plus /> {t.addRoute}
-                </Button>
-              )}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+      <Tabs value={tab} onValueChange={changeTab} className="gap-4">
+        <TabsList>
+          <TabsTrigger value="routes">
+            {t.routesTitle}
+            {routes.data && (
+              <span className="text-muted-foreground tabular-nums">{routes.data.length}</span>
+            )}
+          </TabsTrigger>
+          <TabsTrigger value="requests">{t.recentRequests}</TabsTrigger>
+        </TabsList>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{t.recentRequests}</CardTitle>
-          <CardDescription>{t.recentRequestsDescription}</CardDescription>
-        </CardHeader>
-        <AuditLog />
-      </Card>
+        <TabsContent value="routes">
+          <Card>
+            <CardHeader>
+              <CardTitle>{t.routesTitle}</CardTitle>
+              <CardDescription>{t.routesDescription}</CardDescription>
+              {groups.length > 1 && (
+                <CardAction>
+                  <Select value={shownGroup} onValueChange={setGroupFilter}>
+                    <SelectTrigger size="sm" className="w-44">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={ALL_GROUPS}>{t.allGroups}</SelectItem>
+                      {groups.map((g) => (
+                        <SelectItem key={g} value={g}>
+                          {g}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </CardAction>
+              )}
+            </CardHeader>
+            <CardContent>
+              {routes.data && routes.data.length > 0 ? (
+                <RoutesTable
+                  routes={shownRoutes}
+                  fetchedAt={routes.dataUpdatedAt}
+                  onEdit={(route) => setEditor({ open: true, route })}
+                />
+              ) : (
+                <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed py-12 text-center">
+                  <p className="text-muted-foreground text-sm">
+                    {routes.isLoading ? t.loading : t.noRoutes}
+                  </p>
+                  {!routes.isLoading && (
+                    <Button
+                      variant="outline"
+                      onClick={() => setEditor({ open: true, route: null })}
+                    >
+                      <Plus /> {t.addRoute}
+                    </Button>
+                  )}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="requests">
+          <Card>
+            <CardHeader>
+              <CardTitle>{t.recentRequests}</CardTitle>
+              <CardDescription>{t.recentRequestsDescription}</CardDescription>
+            </CardHeader>
+            <AuditLog />
+          </Card>
+        </TabsContent>
+      </Tabs>
 
       <RouteFormDialog
         open={editor.open}
